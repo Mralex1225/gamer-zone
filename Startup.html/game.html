@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ESTHER_AI — Advanced Tic Tac Toe</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✦</text></svg>">
+<style>
+  :root{
+    --bg:#071021;--card:#071827;--glass:rgba(255,255,255,0.03);
+    --accent:#06b6d4;--muted:#98a7b8;--win:#16a34a;--danger:#ef4444;
+    --glass-2:rgba(255,255,255,0.02);
+  }
+  *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+  html,body{height:100%;margin:0;background:
+    radial-gradient(1200px 600px at 10% 10%, rgba(6,182,212,0.06), transparent 12%),
+    linear-gradient(180deg,#041022 0%,#02161e 100%);color:#e8f2f9}
+  .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .app{width:min(920px,98vw);background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    border-radius:14px;padding:18px;box-shadow:0 10px 50px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+  header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:20px;margin:0;display:flex;align-items:center;gap:8px}
+  .logo{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);box-shadow:0 6px 18px rgba(6,182,212,0.08)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:10px;color:var(--muted);cursor:pointer;backdrop-filter: blur(4px)}
+  .btn.primary{border-color:var(--accent);color:var(--accent);box-shadow:0 6px 18px rgba(6,182,212,0.04)}
+  .board-wrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+  .board{width:360px;max-width:42vw;aspect-ratio:1/1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:18px;background:linear-gradient(180deg,var(--glass),transparent);
+    border-radius:14px;border:1px solid rgba(255,255,255,0.03);box-shadow:inset 0 -30px 80px rgba(2,6,23,0.25)}
+  .cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:56px;border-radius:10px;cursor:pointer;
+    background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);user-select:none;transition:transform .12s ease, box-shadow .12s}
+  .cell:hover{transform:translateY(-6px)}
+  .cell.pop{transform:scale(1.06);transition:transform .12s cubic-bezier(.2,.8,.3,1)}
+  .cell.x{color:transparent;text-shadow:0 0 0 var(--accent);font-weight:700}
+  .cell.o{color:transparent;text-shadow:0 0 0 #f472b6;font-weight:700}
+  .cell.win{box-shadow:0 0 26px rgba(22,163,74,0.12), inset 0 0 12px rgba(22,163,74,0.04);border:1px solid rgba(22,163,74,0.14)}
+  .meta{width:300px;max-width:44vw;display:flex;flex-direction:column;gap:12px}
+  .status{color:var(--muted);font-size:15px}
+  .settings{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .select{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:var(--muted)}
+  .score{display:flex;gap:10px;align-items:center}
+  .score .card{background:var(--glass-2);padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+  .footer{margin-top:12px;font-size:13px;color:var(--muted);text-align:center}
+  .controls .small{padding:6px 8px;font-size:13px}
+  .hidden{display:none}
+  .mode-pill{padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  .line-canvas{position:absolute;left:0;top:0;pointer-events:none}
+  @media (max-width:720px){.board{width:320px}.cell{font-size:48px}}
+  @media (max-width:520px){.board{width:260px}.meta{width:100%}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="app" role="application" aria-label="ESTHER AI Tic Tac Toe">
+      <header>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="logo">✦</div>
+          <h1>ENNI🥰 <small style="font-size:12px;color:var(--muted);margin-left:6px">Advanced</small></h1>
+        </div>
+
+        <div class="controls">
+          <button id="resetBtn" class="btn small">Reset</button>
+          <button id="undoBtn" class="btn small">Undo</button>
+          <button id="swapBtn" class="btn small">Swap Sides</button>
+          <div class="mode-pill" id="onlineStatus">Offline</div>
+        </div>
+      </header>
+
+      <div class="board-wrap">
+        <div style="position:relative">
+          <div id="board" class="board" aria-label="Tic tac toe board"></div>
+          <canvas id="winCanvas" class="line-canvas hidden"></canvas>
+        </div>
+
+        <div class="meta">
+          <div class="status" id="status">Click a square to start — X goes first.</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="settings">
+              <label class="status">You:</label>
+              <select id="playerSelect" class="select">
+                <option value="X">X (first)</option>
+                <option value="O">O (second)</option>
+              </select>
+            </div>
+
+            <div class="settings">
+              <label class="status">AI difficulty:</label>
+              <select id="diffSelect" class="select">
+                <option value="hard">Hard (Perfect)</option>
+                <option value="insane">Insane (Brutal)</option>
+                <option value="easy">Easy (Random)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <div class="score">
+              <div class="card">You: <strong id="youScore">0</strong></div>
+              <div class="card">AI: <strong id="aiScore">0</strong></div>
+              <div class="card">Draws: <strong id="drawScore">0</strong></div>
+            </div>
+
+            <div style="display:flex;gap:8px;align-items:center">
+              <button id="localBtn" class="btn small">Local (Hotseat)</button>
+              <button id="onlineBtn" class="btn small primary">Online</button>
+            </div>
+          </div>
+
+          <div class="settings" style="margin-top:6px">
+            <label class="status">AI plays as:</label>
+            <span id="aiLabel" class="status">O</span>
+          </div>
+
+          <div style="margin-top:8px;font-size:13px;color:var(--muted)">
+            <em>Tips:</em> Insane prioritizes forks & traps. Swap sides or use Local to play with a friend.
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">&copy; AI Game • Click Reset to play again. Online requires a socket.io server.</div>
+    </div>
+  </div>
+
+<script>
+/* ----------------------------
+   Game state & UI bindings
+   ---------------------------- */
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const moveCountEl = document.getElementById('moveCount');
+const resetBtn = document.getElementById('resetBtn');
+const undoBtn = document.getElementById('undoBtn');
+const swapBtn = document.getElementById('swapBtn');
+const playerSelect = document.getElementById('playerSelect');
+const diffSelect = document.getElementById('diffSelect');
+const aiLabel = document.getElementById('aiLabel');
+const youScoreEl = document.getElementById('youScore');
+const aiScoreEl = document.getElementById('aiScore');
+const drawScoreEl = document.getElementById('drawScore');
+const localBtn = document.getElementById('localBtn');
+const onlineBtn = document.getElementById('onlineBtn');
+const onlineStatus = document.getElementById('onlineStatus');
+const winCanvas = document.getElementById('winCanvas');
+
+let board = Array(9).fill('');
+let human = 'X';
+let ai = 'O';
+let currentPlayer = 'X';
+let history = [];
+let aiThinking = false;
+let mode = 'vsAI'; // vsAI | local | online
+let scores = {you:0, ai:0, draw:0};
+
+const LINES = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+/* ----------------------------
+   Sound using WebAudio (no files)
+   ---------------------------- */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playBeep(freq=440, time=0.06, type='sine', gain=0.06){
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.value = gain;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + time);
+}
+function playClick(){ playBeep(880,0.04,'square',0.05); }
+function playAIMove(){ playBeep(520,0.08,'sine',0.06); }
+function playWin(){ playBeep(720,0.18,'sawtooth',0.12); playBeep(920,0.12,'sine',0.08); }
+function playDraw(){ playBeep(300,0.12,'sine',0.06); }
+
+/* ----------------------------
+   UI helpers
+   ---------------------------- */
+function createBoardUI(){
+  boardEl.innerHTML = '';
+  for(let i=0;i<9;i++){
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.dataset.index = i;
+    c.addEventListener('click', onCellClick);
+    boardEl.appendChild(c);
+  }
+  resizeCanvas();
+}
+function updateUI(highlightLine=null){
+  const cells = [...boardEl.children];
+  cells.forEach((cell,i)=>{
+    cell.textContent = board[i];
+    cell.classList.toggle('x', board[i]==='X');
+    cell.classList.toggle('o', board[i]==='O');
+    cell.classList.remove('pop','win');
+  });
+  if(highlightLine){
+    highlightLine.forEach(i => cells[i].classList.add('win'));
+    drawWinLine(highlightLine);
+  } else {
+    clearCanvas();
+  }
+
+  const winnerInfo = checkWinner(board);
+  if(winnerInfo){
+    if(winnerInfo.winner){
+      statusEl.textContent = (winnerInfo.winner === human) ? 'You win! 🎉' : (mode==='local' && winnerInfo.winner===human ? 'Player 1 wins!' : 'AI wins. 🤖');
+      playWin();
+      if(winnerInfo.winner === human) scores.you++;
+      else scores.ai++;
+      saveScores();
+      updateScores();
+      // animate winning cells
+      winnerInfo.line.forEach(i => {
+        const el = boardEl.children[i];
+        el.classList.add('pop','win');
+        setTimeout(()=> el.classList.remove('pop'), 400);
+      });
+      highlightLine = winnerInfo.line;
+      updateUI(winnerInfo.line); // redraw canvas
+    } else {
+      statusEl.textContent = 'Draw.';
+      playDraw();
+      scores.draw++;
+      saveScores();
+      updateScores();
+    }
+  } else {
+    statusEl.textContent = (currentPlayer === human) ? "Your turn" : (mode==='local' ? "Other player's turn" : "AI's turn");
+  }
+}
+function updateScores(){
+  youScoreEl.textContent = scores.you;
+  aiScoreEl.textContent = scores.ai;
+  drawScoreEl.textContent = scores.draw;
+}
+function saveScores(){ localStorage.setItem('ttt_scores', JSON.stringify(scores)); }
+function loadScores(){ const s = localStorage.getItem('ttt_scores'); if(s) scores = JSON.parse(s); updateScores(); }
+
+/* ----------------------------
+   Canvas win line
+   ---------------------------- */
+function resizeCanvas(){
+  const rect = boardEl.getBoundingClientRect();
+  winCanvas.width = rect.width; winCanvas.height = rect.height;
+  winCanvas.style.left = boardEl.offsetLeft + 'px';
+  winCanvas.style.top = boardEl.offsetTop + 'px';
+}
+window.addEventListener('resize', resizeCanvas);
+
+function drawWinLine(line){
+  // map cell index to center coordinates
+  const ctx = winCanvas.getContext('2d');
+  ctx.clearRect(0,0,winCanvas.width,winCanvas.height);
+  winCanvas.classList.remove('hidden');
+  const cellSize = winCanvas.width/3;
+  const centers = [];
+  for(let r=0;r<3;r++){
+    for(let c=0;c<3;c++){
+      centers.push([c*cellSize + cellSize/2, r*cellSize + cellSize/2]);
+    }
+  }
+  const a = centers[line[0]];
+  const b = centers[line[2]];
+  ctx.strokeStyle = 'rgba(22,163,74,0.85)';
+  ctx.lineWidth = Math.max(6, winCanvas.width*0.04);
+  ctx.lineCap = 'round';
+  // animate line
+  let progress = 0;
+  const step = ()=> {
+    progress += 0.06;
+    ctx.clearRect(0,0,winCanvas.width,winCanvas.height);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(a[0] + (b[0]-a[0])*Math.min(progress,1), a[1] + (b[1]-a[1])*Math.min(progress,1));
+    ctx.stroke();
+    if(progress < 1) requestAnimationFrame(step);
+  };
+  step();
+}
+function clearCanvas(){ const ctx = winCanvas.getContext('2d'); ctx.clearRect(0,0,winCanvas.width,winCanvas.height); winCanvas.classList.add('hidden'); }
+
+/* ----------------------------
+   Game mechanics
+   ---------------------------- */
+function init(){
+  createBoardUI();
+  human = playerSelect.value;
+  ai = (human === 'X') ? 'O' : 'X';
+  aiLabel.textContent = ai;
+  board.fill('');
+  currentPlayer = 'X';
+  history = [];
+  aiThinking = false;
+  mode = mode === 'online' ? 'online' : (mode === 'local' ? 'local' : 'vsAI'); // preserve if online
+  updateUI();
+  // If AI goes first
+  if(mode === 'vsAI' && ai === 'X'){
+    queueAITurn();
+  }
+}
+function onCellClick(e){
+  const idx = Number(e.currentTarget.dataset.index);
+  if(board[idx] || checkWinner(board) || aiThinking) return;
+
+  // Local (hotseat): allow both players to click
+  if(mode === 'local'){
+    makeMove(idx, currentPlayer);
+    return;
+  }
+
+  // Online: we'd send a socket event - handled below (stub)
+  if(mode === 'online'){
+    // if online and it's not our turn, ignore - stub for full implementation
+    // For now, allow making a move (if you host both sides locally)
+    makeMove(idx, currentPlayer);
+    return;
+  }
+
+  // vs AI: only human moves on their turn
+  if(currentPlayer !== human) return;
+
+  makeMove(idx, human);
+  // AI responds
+  if(!checkWinner(board) && board.includes('')){
+    queueAITurn();
+  }
+}
+
+function makeMove(idx, player){
+  history.push(board.slice());
+  board[idx] = player;
+  // animate
+  const el = boardEl.children[idx];
+  el.classList.add('pop');
+  setTimeout(()=> el.classList.remove('pop'), 200);
+  playClick();
+  currentPlayer = player === 'X' ? 'O' : 'X';
+  updateUI();
+}
+
+undoBtn.addEventListener('click', ()=>{
+  if(history.length === 0 || aiThinking) return;
+  board = history.pop();
+  const xCount = board.filter(v=>v==='X').length;
+  const oCount = board.filter(v=>v==='O').length;
+  currentPlayer = xCount === oCount ? 'X' : 'O';
+  updateUI();
+});
+
+resetBtn.addEventListener('click', ()=>{
+  board.fill('');
+  history = [];
+  currentPlayer = 'X';
+  aiThinking = false;
+  updateUI();
+  if(mode === 'vsAI' && ai === 'X') queueAITurn();
+});
+
+swapBtn.addEventListener('click', ()=>{
+  // swap human side and restart
+  playerSelect.value = (playerSelect.value === 'X') ? 'O' : 'X';
+  init();
+});
+
+playerSelect.addEventListener('change', init);
+diffSelect.addEventListener('change', ()=>{/* noop */});
+localBtn.addEventListener('click', ()=>{ mode='local'; onlineStatus.textContent='Local'; onlineStatus.style.background='transparent'; init(); });
+onlineBtn.addEventListener('click', connectOnline);
+
+/* ----------------------------
+   Winner checker
+   ---------------------------- */
+function checkWinner(b){
+  for(const [a,c,d] of LINES){
+    if(b[a] && b[a] === b[c] && b[a] === b[d]) return {winner: b[a], line:[a,c,d]};
+  }
+  if(b.every(Boolean)) return {winner: null};
+  return null;
+}
+
+/* ----------------------------
+   AI logic
+   - easy: random
+   - hard: minimax with alpha-beta pruning
+   - insane: fork detector + heuristics + minimax
+   ---------------------------- */
+
+function queueAITurn(){
+  if(checkWinner(board) || aiThinking) return;
+  aiThinking = true;
+  statusEl.textContent = "AI is thinking...";
+  // small visible delay
+  setTimeout(()=> {
+    const difficulty = diffSelect.value;
+    let idx = null;
+
+    if(difficulty === 'easy'){
+      const empties = board.map((v,i)=> v===''?i:null).filter(v=>v!==null);
+      idx = empties[Math.floor(Math.random()*empties.length)];
+    } else if(difficulty === 'insane'){
+      // Try direct winning move
+      idx = findImmediateWin(board, ai);
+      // Block human immediate win
+      if(idx === null) idx = findImmediateWin(board, human);
+      // Try to create a fork
+      if(idx === null) idx = findForkMove(board, ai);
+      // Block opponent fork
+      if(idx === null) idx = findForkMove(board, human);
+      // Center
+      if(idx === null && board[4]==='') idx = 4;
+      // Opposite corner
+      if(idx === null){
+        const oppCorner = findOppositeCorner(board, ai);
+        if(oppCorner !== null) idx = oppCorner;
+      }
+      // fallback to minimax
+      if(idx === null) idx = bestMove(board, ai);
+    } else { // hard (minimax)
+      idx = bestMove(board, ai);
+    }
+
+    // final fallback (shouldn't happen)
+    if(idx === null || typeof idx === 'undefined') {
+      const empties = board.map((v,i)=> v===''?i:null).filter(v=>v!==null);
+      idx = empties[Math.floor(Math.random()*empties.length)];
+    }
+
+    makeMove(idx, ai);
+    playAIMove();
+    aiThinking = false;
+  }, 260);
+}
+
+/* ---------- heuristics helpers ---------- */
+function findImmediateWin(bd, player){
+  for(let i=0;i<9;i++){
+    if(bd[i]===''){
+      bd[i] = player;
+      const w = checkWinner(bd);
+      bd[i] = '';
+      if(w && w.winner === player) return i;
+    }
+  }
+  return null;
+}
+
+function findForkMove(bd, player){
+  // returns index that creates 2+ winning opportunities next turn
+  for(let i=0;i<9;i++){
+    if(bd[i]===''){
+      bd[i]=player;
+      let winningMoves=0;
+      for(let j=0;j<9;j++){
+        if(bd[j]===''){
+          bd[j]=player;
+          if(checkWinner(bd) && checkWinner(bd).winner === player) winningMoves++;
+          bd[j]='';
+        }
+      }
+      bd[i]='';
+      if(winningMoves >= 2) return i;
+    }
+  }
+  return null;
+}
+
+function findOppositeCorner(bd, player){
+  // if opponent in corner, take opposite if available
+  const corners = [[0,8],[2,6],[6,2],[8,0]];
+  const opp = player === 'X' ? 'O' : 'X';
+  for(const [a,b] of corners){
+    if(bd[a]===opp && bd[b]==='') return b;
+  }
+  return null;
+}
+
+/* ----------------------------
+   Minimax with alpha-beta pruning
+   returns best move index
+   ---------------------------- */
+function bestMove(bd, player){
+  // If board empty, pick a corner randomly for variety
+  if(bd.every(v=>v==='')) return [0,2,6,8][Math.floor(Math.random()*4)];
+
+  const result = minimax(bd.slice(), player, -Infinity, Infinity, 0);
+  return result.index;
+}
+
+function minimax(boardState, playerTurn, alpha, beta, depth){
+  // terminal?
+  const winnerInfo = checkWinner(boardState);
+  if(winnerInfo){
+    if(winnerInfo.winner === ai) return {score: 10 - depth};
+    else if(winnerInfo.winner === human) return {score: depth - 10};
+    else return {score: 0};
+  }
+  // collect available spots
+  const avail = boardState.map((v,i)=> v===''?i:null).filter(i=>i!==null);
+  let bestMove = {index:null, score: (playerTurn === ai ? -Infinity : Infinity)};
+
+  for(const i of avail){
+    boardState[i] = playerTurn;
+    const res = minimax(boardState, (playerTurn === ai ? human : ai), alpha, beta, depth+1);
+    boardState[i] = '';
+
+    res.index = i;
+    if(playerTurn === ai){
+      if(res.score > bestMove.score) bestMove = res;
+      alpha = Math.max(alpha, res.score);
+    } else {
+      if(res.score < bestMove.score) bestMove = res;
+      beta = Math.min(beta, res.score);
+    }
+    if(beta <= alpha) break; // prune
+  }
+  return bestMove;
+}
+
+/* ----------------------------
+   Online multiplayer (socket.io client)
+   Note: requires a socket.io server to be useful.
+   Fallback: shows offline badge, game still playable locally.
+   ---------------------------- */
+let socket = null;
+function connectOnline(){
+  // Attempt to connect to socket.io on same origin: '/socket.io'
+  if(typeof io === 'undefined'){
+    // we don't include socket.io script here; dynamic load attempt
+    const script = document.createElement('script');
+    script.src = '/socket.io/socket.io.js';
+    script.onload = ()=> startSocket();
+    script.onerror = ()=> { alert('Could not load socket.io client. Ensure a server is running at this origin.'); onlineStatus.textContent='Offline'; };
+    document.head.appendChild(script);
+  } else {
+    startSocket();
+  }
+}
+
+function startSocket(){
+  try{
+    socket = io(); // requires socket.io served from server
+    onlineStatus.textContent = 'Connecting...';
+    socket.on('connect', ()=> {
+      onlineStatus.textContent = 'Online';
+      onlineStatus.style.background = 'linear-gradient(90deg,#122c3a,#07202a)';
+      mode = 'online';
+      // join a lobby (simple auto pairing)
+      socket.emit('find_match');
+    });
+    socket.on('match_found', (data)=>{
+      // data: {room, player} where player is 'X' or 'O'
+      alert('Match found! Room: '+data.room+' You are: '+data.player);
+      playerSelect.value = (data.player === 'X' ? 'O' : 'X'); // if server assigned someone else, we set local human
+      init();
+    });
+    socket.on('opponent_move', (move) => {
+      // apply opponent move
+      makeMove(move.index, move.player);
+    });
+    socket.on('disconnect', ()=> {
+      onlineStatus.textContent = 'Offline';
+      mode = 'vsAI';
+      socket = null;
+    });
+  }catch(e){
+    console.warn('Socket.io connection failed', e);
+    onlineStatus.textContent = 'Offline';
+    mode = 'vsAI';
+  }
+}
+
+/* ----------------------------
+   Persistence & startup
+   ---------------------------- */
+loadScores();
+init();
+
+/* ----------------------------
+   Accessibility: allow keyboard navigation
+   ---------------------------- */
+document.addEventListener('keydown', (e)=>{
+  const key = e.key;
+  if(key >= '1' && key <= '9'){
+    const idx = Number(key) - 1;
+    boardEl.children[idx].click();
+  }
+});
+</script>
+</body>
+</html>
